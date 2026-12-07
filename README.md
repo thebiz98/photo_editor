@@ -1,6 +1,6 @@
 # Native Windows ARM64 Photo Studio & Print Engine 📸🖨️
 
-A 100% offline, native Windows 11 desktop application designed for portrait matting, official document/ID card photo retouching, physical size calibration, and automated 1:1 hardware A4 print layout.
+A 100% offline, native Windows 11 desktop application designed for portrait matting, official document/ID card photo retouching, physical size calibration, and automated 1:1 hardware print layout on A4, Letter, and photo paper (4×6, 5×7, …).
 
 Built specifically for **Windows 11 on ARM64 (Qualcomm Snapdragon X)** with zero web stack, zero browser overhead, full compliance with **Windows Smart App Control (SAC)**, and bundled local ONNX neural models.
 
@@ -19,7 +19,7 @@ Preparing official passport, visa, and ID photos or fixing scanned document phot
    - **Per-Photo Workspace Isolation**: Each loaded photo maintains its own independent sliders, AI backdrop settings, crop presets/units, and perspective pins when switching between images.
 4. **Morphological Edge Refinement**: Replaces manual brushwork with instant morphological erosion (`Edge Choke` 0–5 px) to eliminate background halos around hair and shoulders, plus Gaussian blur (`Edge Feather` 0.0–5.0 px) for smooth edge transitions.
 5. **In-Memory Alpha Caching**: Raw alpha mattes are cached in memory so moving lighting sliders, color grading, backdrop colors, or edge refinement sliders never triggers redundant ONNX inference.
-6. **A4 2D Shelf Bin-Packing Engine**: Automatically tiles arbitrary photo dimensions and copy counts onto standard A4 paper (`2480 x 3508` @ 300 DPI) with customizable margins, inter-photo gaps, and scissor cut lines.
+6. **Multi-Paper 2D Shelf Bin-Packing Engine**: Automatically tiles arbitrary photo dimensions and copy counts onto the selected paper — A4, A5, US Letter, US Legal, or 4×6 / 5×7 / 3.5×5 / 8×10 in photo paper — in portrait or landscape at 300 DPI (A4 = `2480 x 3508`), with customizable margins, inter-photo gaps, and scissor cut lines. Photos that don't fit spill onto additional pages, previewed with a page navigator.
 7. **True 1:1 Hardware Printing**: Directly drives physical printers via `QPrinter` with a 0 mm margin layout, preventing Windows printer drivers from auto-shrinking 35×45 mm photos.
 8. **Deterministic Rescaling & AI Super-Resolution**: Built-in CPU Lanczos downscaling/upscaling (10% to 400%) with smart unsharp edge sharpening and 4096 px memory ceilings, plus 100% offline neural 2x super-resolution (`RealESRGAN-x2plus`) via ONNX Runtime to restore low-res images before printing. Zero UI freezes via background `QThread` workers.
 9. **4-Point Perspective Straightening & ID Extractor**: Cleanly digitizes and straightens slanted, perspective-distorted photos of ID cards, driver's licenses, and documents. Users drag 4 circular corner pins (with an amber **`TOP`** edge hint for Width orientation) onto the card corners and extract either at native unconstrained pixel resolution or fitted directly to specified physical (`mm`/`in` @ 300 DPI) or pixel (`px`) dimensions via **Apply Size**, with full Undo/Redo integration.
@@ -69,21 +69,21 @@ Preparing official passport, visa, and ID photos or fixing scanned document phot
             ┌───────────────┴───────────────┐
             ▼                               ▼
  ┌──────────────────────┐       ┌──────────────────────┐
- │ Single Photo Export  │       │ Send to A4 Queue     │
+ │ Single Photo Export  │       │ Send to Print Queue  │
  │ (PNG / JPEG @ 300DPI)│       │ (Tab 2: Print Studio)│
  └──────────────────────┘       └──────────┬───────────┘
                                            │
                                            ▼
                                 ┌──────────────────────┐
-                                │ A4 2D Shelf Packing  │
+                                │ Multi-Page Shelf Pack│
                                 │ (printer.py)         │
                                 └──────────┬───────────┘
                                            │
                     ┌──────────────────────┼──────────────────────┐
                     ▼                      ▼                      ▼
          ┌─────────────────────┐ ┌────────────────────┐ ┌────────────────────┐
-         │ 1:1 Hardware Print  │ │ 300-DPI A4 PNG     │ │ 300-DPI A4 PDF     │
-         │ (QPrinter 0mm Marg) │ │ (2480 x 3508 px)   │ │ (High-Res Master)  │
+         │ 1:1 Hardware Print  │ │ 300-DPI PNG / page │ │ Multi-Page PDF     │
+         │ (QPrinter 0mm Marg) │ │ (A4 = 2480x3508 px)│ │ (High-Res Master)  │
          └─────────────────────┘ └────────────────────┘ └────────────────────┘
 ```
 
@@ -111,8 +111,8 @@ photo_editor/
 │   └── panels/                 # Extracted Photo Studio panels (workspace, crop, toolbar, AI, lighting, rescale)
 ├── styles.py                   # Compatibility facade re-exporting compiled dark theme QSS
 ├── workspace.py                # Isolated per-photo workspace state & undo history model
-├── printer.py                  # A4 2D shelf bin-packing & 1:1 QPrinter hardware engine
-├── print_studio.py             # Tab 2: A4 Print Studio controller
+├── printer.py                  # Paper sizes, multi-page shelf packing & 1:1 QPrinter engine
+├── print_studio.py             # Tab 2: Print Studio controller
 ├── main.py                     # Native PySide6 GUI desktop application
 ├── tests/                      # Headless PySide6 UI modularity & workflow tests
 ├── PhotoStudio.bat             # Zero-console Windows launcher (pythonw.exe)
