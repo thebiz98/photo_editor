@@ -141,5 +141,63 @@ class TestExport(unittest.TestCase):
             self.assertEqual(round(img.info["dpi"][0]), printer.DPI)
 
 
+class TestPrintStudioTab(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        cls._app = QApplication.instance() or QApplication(sys.argv)
+
+    def setUp(self):
+        from print_studio import PrintStudioTab
+        self.tab = PrintStudioTab()
+        self.addCleanup(self.tab.deleteLater)
+
+    def _select_paper(self, key: str):
+        self.tab.cmb_paper.setCurrentIndex(self.tab.cmb_paper.findData(key))
+
+    def test_defaults_to_a4_portrait(self):
+        self.assertEqual(self.tab.current_paper().key, "a4")
+        self.assertFalse(self.tab.is_landscape())
+        self.assertEqual(self.tab.spin_margin.value(), 10.0)
+
+    def test_paper_change_applies_default_margin_and_labels(self):
+        self._select_paper("photo_4x6")
+        self.assertEqual(self.tab.spin_margin.value(), 3.0)
+        self.assertIn("4 × 6 in Photo", self.tab.btn_print_hw.text())
+        self.assertEqual(self.tab._default_filename("pdf"), "PhotoStudio_4_6_in_Photo_300DPI.pdf")
+        self.assertEqual(self.tab._pages[0].size, (1200, 1800))
+
+    def test_orientation_toggle_swaps_sheet(self):
+        self._select_paper("photo_4x6")
+        self.tab.orientation_selector.button("landscape").click()
+        self.assertTrue(self.tab.is_landscape())
+        self.assertEqual(self.tab._pages[0].size, (1800, 1200))
+
+    def test_page_navigation(self):
+        self._select_paper("photo_4x6")
+        self.assertTrue(self.tab.page_nav.isHidden())
+        self.tab.add_photo(Image.new("RGB", (100, 130), "gray"), 35, 45, copies=10)
+        self.assertEqual(self.tab.page_count(), 2)
+        self.assertFalse(self.tab.page_nav.isHidden())
+        self.assertIn("Placed: 10 photos on 2 pages", self.tab.lbl_queue_status.text())
+        self.assertEqual(self.tab.lbl_page.text(), "Page 1 of 2")
+        self.assertFalse(self.tab.btn_prev_page.isEnabled())
+
+        self.tab.btn_next_page.click()
+        self.assertEqual(self.tab.lbl_page.text(), "Page 2 of 2")
+        self.assertFalse(self.tab.btn_next_page.isEnabled())
+
+        # Dropping back to one page clamps the current page and hides the navigator.
+        self.tab._on_queue_copies_changed(0, 2)
+        self.assertEqual(self.tab.page_count(), 1)
+        self.assertEqual(self.tab._page_idx, 0)
+        self.assertTrue(self.tab.page_nav.isHidden())
+
+    def test_too_large_reported_in_status(self):
+        self._select_paper("photo_4x6")
+        self.tab.add_photo(Image.new("RGB", (100, 100), "gray"), 120, 120, copies=1)
+        self.assertIn("Too large: 1", self.tab.lbl_queue_status.text())
+
+
 if __name__ == "__main__":
     unittest.main()

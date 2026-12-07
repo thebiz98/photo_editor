@@ -1,12 +1,13 @@
 """
-print_studio.py - Self-Contained A4 Print Studio Tab for Windows 11 Photo Studio.
-Manages 2D shelf bin-packing queue, millimeter page margins/gaps, 1:1 hardware printing, and 300-DPI PNG/PDF export.
+print_studio.py - Self-Contained Print Studio Tab for Windows 11 Photo Studio.
+Manages the 2D shelf bin-packing queue, paper size/orientation, millimeter page margins/gaps,
+multi-page preview, 1:1 hardware printing, and 300-DPI PNG/PDF export.
 """
 
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Tuple
 from PIL import Image
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QScrollArea, QFrame,
     QLabel, QCheckBox, QTableWidget, QTableWidgetItem, QHeaderView,
@@ -19,15 +20,17 @@ from ui.primitives import (
     AppButton,
     AppLabel,
     FormRow,
+    NoWheelComboBox,
     NoWheelDoubleSpinBox,
     NoWheelSpinBox,
     SectionBox,
+    SegmentedButtonGroup,
 )
 from ui.theme import STUDIO_DARK_THEME, ThemeConfig, set_widget_props
 
 
 class PrintStudioTab(QWidget):
-    """Self-contained A4 Print Studio tab component."""
+    """Self-contained Print Studio tab component."""
 
     def __init__(
         self,
@@ -39,7 +42,9 @@ class PrintStudioTab(QWidget):
         self.theme = theme
         self.status_bar_callback = status_bar_callback
         self.print_queue: List[Dict[str, Any]] = []
-        self._cached_a4_sheet: Optional[Image.Image] = None
+        self._pages: List[Image.Image] = []
+        self._page_idx = 0
+        self._last_sheet_size: Optional[Tuple[int, int]] = None
 
         self._setup_ui()
 
@@ -77,7 +82,7 @@ class PrintStudioTab(QWidget):
 
         # 1. Queue Table Group
         grp_queue = SectionBox(
-            "📋 A4 Print Queue",
+            "📋 Print Queue",
             section_id="print_queue",
             zone_id="print-sidebar",
             theme=self.theme,
@@ -107,16 +112,37 @@ class PrintStudioTab(QWidget):
 
         # 2. Page Layout Settings
         grp_layout_settings = SectionBox(
-            "📐 A4 Page Layout Settings",
+            "📐 Page Layout",
             section_id="print_layout",
             zone_id="print-sidebar",
             theme=self.theme,
             parent=left_panel,
         )
 
+        self.cmb_paper = NoWheelComboBox()
+        for paper in printer.PAPER_SIZES:
+            self.cmb_paper.addItem(paper.label, paper.key)
+        self.cmb_paper.setCurrentIndex(self.cmb_paper.findData(printer.DEFAULT_PAPER_KEY))
+        self.cmb_paper.currentIndexChanged.connect(self._on_paper_changed)
+        grp_layout_settings.add_widget(
+            FormRow("Paper Size:", self.cmb_paper, spacing=sp.md, parent=grp_layout_settings)
+        )
+
+        self.orientation_selector = SegmentedButtonGroup(
+            items=[
+                ("portrait", "▯ Portrait", "Tall page orientation"),
+                ("landscape", "▭ Landscape", "Wide page orientation"),
+            ],
+            active_key="portrait",
+            spacing=sp.sm,
+            parent=grp_layout_settings,
+        )
+        self.orientation_selector.selectionChanged.connect(lambda _key: self.refresh_preview())
+        grp_layout_settings.add_widget(self.orientation_selector)
+
         self.spin_margin = NoWheelDoubleSpinBox()
         self.spin_margin.setRange(0.0, 30.0)
-        self.spin_margin.setValue(10.0)
+        self.spin_margin.setValue(self.current_paper().default_margin_mm)
         self.spin_margin.setSingleStep(1.0)
         self.spin_margin.setSuffix(" mm")
         self.spin_margin.valueChanged.connect(self.refresh_preview)
@@ -140,7 +166,7 @@ class PrintStudioTab(QWidget):
         grp_layout_settings.add_widget(self.chk_cut_lines)
 
         self.lbl_queue_status = AppLabel(
-            "Placed: 0 photos | Overflow: 0 photos",
+            "Placed: 0 photos on 1 page",
             role="body",
             tone="accent-bold",
             parent=grp_layout_settings,
@@ -158,7 +184,7 @@ class PrintStudioTab(QWidget):
         )
 
         self.btn_print_hw = AppButton(
-            "🖨️ Print Directly (1:1 Hardware A4)",
+            "",
             variant="success",
             ui_size="xl",
             parent=grp_output,
@@ -167,21 +193,21 @@ class PrintStudioTab(QWidget):
         grp_output.add_widget(self.btn_print_hw)
 
         self.btn_export_png = AppButton(
-            "💾 Save 300-DPI A4 PNG",
+            "💾 Save 300-DPI PNG",
             variant="default",
             ui_size="md",
             parent=grp_output,
         )
-        self.btn_export_png.clicked.connect(self._on_export_a4_png)
+        self.btn_export_png.clicked.connect(self._on_export_png)
         grp_output.add_widget(self.btn_export_png)
 
         self.btn_export_pdf = AppButton(
-            "📄 Save 300-DPI A4 PDF",
+            "📄 Save 300-DPI PDF",
             variant="default",
             ui_size="md",
             parent=grp_output,
         )
-        self.btn_export_pdf.clicked.connect(self._on_export_a4_pdf)
+        self.btn_export_pdf.clicked.connect(self._on_export_pdf)
         grp_output.add_widget(self.btn_export_pdf)
 
         left_layout.addWidget(grp_output)
@@ -191,25 +217,56 @@ class PrintStudioTab(QWidget):
         left_scroll.setWidget(left_panel)
         layout.addWidget(left_scroll)
 
-        # Right: Live A4 Preview Viewport
+        # Right: Page navigator + live sheet preview viewport
         right_panel = QWidget()
         set_widget_props(right_panel, repolish=False, zone="print-preview")
         right_layout = QVBoxLayout(right_panel)
         right_layout.setContentsMargins(*preview_zone.margins)
 
-        self.a4_canvas = InteractiveCanvas(
+        self.page_nav = QWidget(right_panel)
+        nav_layout = QHBoxLayout(self.page_nav)
+        nav_layout.setContentsMargins(0, 0, 0, 0)
+        nav_layout.setSpacing(sp.md)
+        self.btn_prev_page = AppButton("◀", variant="icon", ui_size="sm", tooltip="Previous page", parent=self.page_nav)
+        self.btn_prev_page.clicked.connect(lambda: self._show_page(self._page_idx - 1))
+        self.lbl_page = AppLabel("Page 1 of 1", role="body", parent=self.page_nav)
+        self.btn_next_page = AppButton("▶", variant="icon", ui_size="sm", tooltip="Next page", parent=self.page_nav)
+        self.btn_next_page.clicked.connect(lambda: self._show_page(self._page_idx + 1))
+        nav_layout.addStretch()
+        nav_layout.addWidget(self.btn_prev_page)
+        nav_layout.addWidget(self.lbl_page)
+        nav_layout.addWidget(self.btn_next_page)
+        nav_layout.addStretch()
+        self.page_nav.setVisible(False)
+        right_layout.addWidget(self.page_nav)
+
+        self.preview_canvas = InteractiveCanvas(
             overlay_tokens=self.theme.canvas,
             badge_font_family=self.theme.typography.font_family_raw,
         )
-        right_layout.addWidget(self.a4_canvas)
+        right_layout.addWidget(self.preview_canvas)
         layout.addWidget(right_panel, stretch=1)
+
+        self._update_output_labels()
 
     # -------------------------------------------------------------------------
     # Public API
     # -------------------------------------------------------------------------
 
+    def current_paper(self) -> printer.PaperSize:
+        """Returns the paper selected in the Paper Size dropdown."""
+        return printer.get_paper(self.cmb_paper.currentData())
+
+    def is_landscape(self) -> bool:
+        """Returns True if landscape orientation is selected."""
+        return self.orientation_selector.active_key() == "landscape"
+
+    def page_count(self) -> int:
+        """Returns the number of generated sheets."""
+        return len(self._pages)
+
     def add_photo(self, image: Image.Image, width_mm: float, height_mm: float, copies: int = 1, label: str = ""):
-        """Adds a photo to the A4 print queue and refreshes preview."""
+        """Adds a photo to the print queue and refreshes preview."""
         entry = {
             "image": image.copy(),
             "width_mm": float(width_mm),
@@ -227,28 +284,73 @@ class PrintStudioTab(QWidget):
         self._notify("Print queue cleared.", 3000)
 
     def refresh_preview(self):
-        """Regenerates the 2D shelf-packed A4 sheet and refreshes viewport."""
-        margin_mm = self.spin_margin.value()
-        gap_mm = self.spin_gap.value()
-        cut_lines = self.chk_cut_lines.isChecked()
-
-        pages, placed, overflow = printer.generate_sheets(
+        """Regenerates the shelf-packed sheets for the selected paper and refreshes the viewport."""
+        pages, placed, too_large = printer.generate_sheets(
             queue_items=self.print_queue,
-            paper=printer.get_paper(printer.DEFAULT_PAPER_KEY),
-            margin_mm=margin_mm,
-            gap_mm=gap_mm,
-            draw_cut_lines=cut_lines
+            paper=self.current_paper(),
+            landscape=self.is_landscape(),
+            margin_mm=self.spin_margin.value(),
+            gap_mm=self.spin_gap.value(),
+            draw_cut_lines=self.chk_cut_lines.isChecked(),
         )
-        sheet = pages[0]
-        self._cached_a4_sheet = sheet
-        self.lbl_queue_status.setText(f"Placed: {placed} photos | Overflow: {overflow} photos")
+        self._pages = pages
 
-        self.a4_canvas.set_pixmap(pil_to_pixmap(sheet), keep_roi=False)
-        self.a4_canvas.fit_image()
+        page_word = "page" if len(pages) == 1 else "pages"
+        status = f"Placed: {placed} photos on {len(pages)} {page_word}"
+        if too_large:
+            status += f" | Too large: {too_large}"
+        self.lbl_queue_status.setText(status)
+
+        self._show_page(min(self._page_idx, len(pages) - 1))
 
     # -------------------------------------------------------------------------
     # Internal Handlers
     # -------------------------------------------------------------------------
+
+    def _show_page(self, idx: int) -> None:
+        if not self._pages:
+            return
+        idx = max(0, min(idx, len(self._pages) - 1))
+        self._page_idx = idx
+        page = self._pages[idx]
+
+        count = len(self._pages)
+        self.page_nav.setVisible(count > 1)
+        self.lbl_page.setText(f"Page {idx + 1} of {count}")
+        self.btn_prev_page.setEnabled(idx > 0)
+        self.btn_next_page.setEnabled(idx < count - 1)
+
+        self.preview_canvas.set_pixmap(pil_to_pixmap(page), keep_roi=False)
+        # Only refit when the sheet geometry changes so zoom survives spinbox edits.
+        if page.size != self._last_sheet_size:
+            self._last_sheet_size = page.size
+            self.preview_canvas.fit_image()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        # The viewport only has its real size once visible; refit after layout settles.
+        QTimer.singleShot(0, self.preview_canvas.fit_image)
+
+    def _on_paper_changed(self, _index: int) -> None:
+        paper = self.current_paper()
+        self.spin_margin.blockSignals(True)
+        try:
+            self.spin_margin.setValue(paper.default_margin_mm)
+        finally:
+            self.spin_margin.blockSignals(False)
+        self._update_output_labels()
+        self.refresh_preview()
+
+    def _update_output_labels(self) -> None:
+        short = self.current_paper().label.split(" (")[0]
+        self.btn_print_hw.setText(f"🖨️ Print Directly (1:1, {short})")
+
+    def _default_filename(self, ext: str) -> str:
+        short = self.current_paper().label.split(" (")[0]
+        slug = "".join(ch if ch.isalnum() else "_" for ch in short).strip("_")
+        while "__" in slug:
+            slug = slug.replace("__", "_")
+        return f"PhotoStudio_{slug}_300DPI.{ext}"
 
     def _refresh_queue_table(self):
         thumb_px = self.theme.layout.print_thumb_px
@@ -294,46 +396,48 @@ class PrintStudioTab(QWidget):
             self.print_queue.pop(idx)
             self._refresh_queue_table()
 
+    def _ensure_pages(self) -> bool:
+        """Makes sure sheets have been generated; returns True if there is something to output."""
+        if not self._pages:
+            self.refresh_preview()
+        return bool(self._pages)
+
     def _on_print_hardware(self):
-        if self._cached_a4_sheet is None:
-            self.refresh_preview()
-        if self._cached_a4_sheet is None:
+        if not self._ensure_pages():
             return
-
-        ok = printer.print_sheets(self, [self._cached_a4_sheet], printer.get_paper(printer.DEFAULT_PAPER_KEY))
+        ok = printer.print_sheets(self, self._pages, self.current_paper(), self.is_landscape())
         if ok:
-            self._notify("Print job sent successfully to hardware printer!", 5000)
+            n = len(self._pages)
+            self._notify(f"Print job ({n} page{'s' if n != 1 else ''}) sent to hardware printer!", 5000)
 
-    def _on_export_a4_png(self):
-        if self._cached_a4_sheet is None:
-            self.refresh_preview()
-        if self._cached_a4_sheet is None:
+    def _on_export_png(self):
+        if not self._ensure_pages():
             return
-
         filepath, _ = QFileDialog.getSaveFileName(
-            self, "Save A4 Sheet as PNG", "PhotoStudio_A4_300DPI.png",
+            self, "Save Sheet as PNG", self._default_filename("png"),
             "PNG Image (*.png)"
         )
         if filepath:
             try:
-                printer.export_png([self._cached_a4_sheet], filepath)
-                self._notify(f"Exported A4 PNG: {filepath}", 4000)
+                written = printer.export_png(self._pages, filepath)
+                if len(written) == 1:
+                    self._notify(f"Exported PNG: {written[0]}", 4000)
+                else:
+                    self._notify(f"Exported {len(written)} PNG pages next to: {filepath}", 5000)
             except Exception as e:
-                QMessageBox.critical(self, "Export Error", f"Failed saving A4 PNG:\n{e}")
+                QMessageBox.critical(self, "Export Error", f"Failed saving PNG:\n{e}")
 
-    def _on_export_a4_pdf(self):
-        if self._cached_a4_sheet is None:
-            self.refresh_preview()
-        if self._cached_a4_sheet is None:
+    def _on_export_pdf(self):
+        if not self._ensure_pages():
             return
-
         filepath, _ = QFileDialog.getSaveFileName(
-            self, "Save A4 Sheet as PDF", "PhotoStudio_A4_300DPI.pdf",
+            self, "Save Sheet as PDF", self._default_filename("pdf"),
             "PDF Document (*.pdf)"
         )
         if filepath:
             try:
-                printer.export_pdf([self._cached_a4_sheet], filepath)
-                self._notify(f"Exported A4 PDF: {filepath}", 4000)
+                printer.export_pdf(self._pages, filepath)
+                n = len(self._pages)
+                self._notify(f"Exported {n}-page PDF: {filepath}", 4000)
             except Exception as e:
-                QMessageBox.critical(self, "Export Error", f"Failed saving A4 PDF:\n{e}")
+                QMessageBox.critical(self, "Export Error", f"Failed saving PDF:\n{e}")

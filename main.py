@@ -1,5 +1,5 @@
 """
-main.py - Native Windows 11 ARM64 Photo Studio & A4 Print Studio.
+main.py - Native Windows 11 ARM64 Photo Studio & Print Studio.
 Pure PySide6 desktop application with 100% offline ONNX inference and 1:1 hardware printing.
 """
 
@@ -67,7 +67,7 @@ class SuperResWorker(QThread):
 
 
 class PhotoStudioApp(QMainWindow):
-    """Main window composing Photo Studio panels and the A4 Print Studio tab."""
+    """Main window composing Photo Studio panels and the Print Studio tab."""
 
     def __init__(
         self,
@@ -101,7 +101,7 @@ class PhotoStudioApp(QMainWindow):
         self._build_studio_tab(self.tab_studio)
         self.tabs.addTab(self.tab_studio, "📸 Photo Studio")
 
-        # Tab 2: A4 Print Studio
+        # Tab 2: Print Studio
         self.tab_printer = PrintStudioTab(
             status_bar_callback=self.statusBar().showMessage,
             theme=self.theme,
@@ -1086,10 +1086,10 @@ class PhotoStudioApp(QMainWindow):
                     h_mm = round(proc.height / engine.PX_PER_MM, 1)
 
         self.tab_printer.add_photo(proc, w_mm, h_mm, copies=4, label=ws.name)
-        self.statusBar().showMessage(f"Added to A4 Queue: {ws.name} ({w_mm:.1f} x {h_mm:.1f} mm)", 4000)
+        self.statusBar().showMessage(f"Added to Print Queue: {ws.name} ({w_mm:.1f} x {h_mm:.1f} mm)", 4000)
 
     # -------------------------------------------------------------------------
-    # A4 Print Studio Handlers
+    # Print Studio Handlers
     # -------------------------------------------------------------------------
 
     def _on_tab_changed(self, idx: int):

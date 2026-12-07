@@ -67,7 +67,7 @@ class CanvasToolbar(QWidget):
             "➕ Print",
             variant="primary",
             ui_size="md",
-            tooltip="Add Current Photo to A4 Print Queue",
+            tooltip="Add Current Photo to Print Queue",
             parent=self,
         )
         self.btn_send_queue.clicked.connect(self.sendToPrintRequested)
