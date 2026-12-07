@@ -172,6 +172,11 @@ class PrintStudioTab(QWidget):
             parent=grp_layout_settings,
         )
         grp_layout_settings.add_widget(self.lbl_queue_status)
+
+        self.lbl_too_large_hint = AppLabel("", role="body", tone="danger", parent=grp_layout_settings)
+        self.lbl_too_large_hint.setWordWrap(True)
+        self.lbl_too_large_hint.setVisible(False)
+        grp_layout_settings.add_widget(self.lbl_too_large_hint)
         left_layout.addWidget(grp_layout_settings)
 
         # 3. Hardware Printing & Export
@@ -300,6 +305,18 @@ class PrintStudioTab(QWidget):
         if too_large:
             status += f" | Too large: {too_large}"
         self.lbl_queue_status.setText(status)
+        self.lbl_queue_status.set_tone("danger" if too_large else "accent-bold")
+
+        if too_large:
+            page_w, page_h = printer.paper_size_mm(self.current_paper(), self.is_landscape())
+            margin = self.spin_margin.value()
+            noun = "photo is" if too_large == 1 else "photos are"
+            self.lbl_too_large_hint.setText(
+                f"⚠️ {too_large} {noun} larger than the printable area "
+                f"({page_w - 2 * margin:.1f} × {page_h - 2 * margin:.1f} mm) and left off the page. "
+                "Reduce the page margin, switch orientation, or choose a larger paper."
+            )
+        self.lbl_too_large_hint.setVisible(bool(too_large))
 
         self._show_page(min(self._page_idx, len(pages) - 1))
 

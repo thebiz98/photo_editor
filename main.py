@@ -106,7 +106,7 @@ class PhotoStudioApp(QMainWindow):
             status_bar_callback=self.statusBar().showMessage,
             theme=self.theme,
         )
-        self.tabs.addTab(self.tab_printer, "🖨️ A4 Print Studio")
+        self.tabs.addTab(self.tab_printer, "🖨️ Print Studio")
 
         self.tabs.currentChanged.connect(self._on_tab_changed)
 

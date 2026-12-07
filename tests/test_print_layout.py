@@ -197,6 +197,14 @@ class TestPrintStudioTab(unittest.TestCase):
         self._select_paper("photo_4x6")
         self.tab.add_photo(Image.new("RGB", (100, 100), "gray"), 120, 120, copies=1)
         self.assertIn("Too large: 1", self.tab.lbl_queue_status.text())
+        self.assertEqual(self.tab.lbl_queue_status.property("tone"), "danger")
+        self.assertFalse(self.tab.lbl_too_large_hint.isHidden())
+        self.assertIn("95.6 × 146.4 mm", self.tab.lbl_too_large_hint.text())
+
+        # Removing the oversized photo clears the warning.
+        self.tab._on_remove_queue_item(0)
+        self.assertEqual(self.tab.lbl_queue_status.property("tone"), "accent-bold")
+        self.assertTrue(self.tab.lbl_too_large_hint.isHidden())
 
 
 if __name__ == "__main__":

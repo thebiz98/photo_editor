@@ -186,6 +186,7 @@ class TestUIModularity(unittest.TestCase):
         win.workspace_panel.set_current_row(idx0)
         win._on_send_to_print_queue()
         win.tabs.setCurrentIndex(1)
+        self.assertEqual(win.tabs.tabText(1), "🖨️ Print Studio")
         self.assertEqual(win.tab_printer.tbl_queue.rowCount(), 1)
         self.assertIn("Placed: 4 photos", win.tab_printer.lbl_queue_status.text())
         win.tab_printer._on_remove_queue_item(0)
