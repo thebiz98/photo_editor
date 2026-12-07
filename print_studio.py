@@ -232,12 +232,14 @@ class PrintStudioTab(QWidget):
         gap_mm = self.spin_gap.value()
         cut_lines = self.chk_cut_lines.isChecked()
 
-        sheet, placed, overflow = printer.generate_a4_sheet(
+        pages, placed, overflow = printer.generate_sheets(
             queue_items=self.print_queue,
+            paper=printer.get_paper(printer.DEFAULT_PAPER_KEY),
             margin_mm=margin_mm,
             gap_mm=gap_mm,
             draw_cut_lines=cut_lines
         )
+        sheet = pages[0]
         self._cached_a4_sheet = sheet
         self.lbl_queue_status.setText(f"Placed: {placed} photos | Overflow: {overflow} photos")
 
@@ -298,7 +300,7 @@ class PrintStudioTab(QWidget):
         if self._cached_a4_sheet is None:
             return
 
-        ok = printer.print_a4_hardware(self, self._cached_a4_sheet)
+        ok = printer.print_sheets(self, [self._cached_a4_sheet], printer.get_paper(printer.DEFAULT_PAPER_KEY))
         if ok:
             self._notify("Print job sent successfully to hardware printer!", 5000)
 
@@ -314,7 +316,7 @@ class PrintStudioTab(QWidget):
         )
         if filepath:
             try:
-                printer.export_a4_png(self._cached_a4_sheet, filepath)
+                printer.export_png([self._cached_a4_sheet], filepath)
                 self._notify(f"Exported A4 PNG: {filepath}", 4000)
             except Exception as e:
                 QMessageBox.critical(self, "Export Error", f"Failed saving A4 PNG:\n{e}")
@@ -331,7 +333,7 @@ class PrintStudioTab(QWidget):
         )
         if filepath:
             try:
-                printer.export_a4_pdf(self._cached_a4_sheet, filepath)
+                printer.export_pdf([self._cached_a4_sheet], filepath)
                 self._notify(f"Exported A4 PDF: {filepath}", 4000)
             except Exception as e:
                 QMessageBox.critical(self, "Export Error", f"Failed saving A4 PDF:\n{e}")
