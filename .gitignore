@@ -2,3 +2,4 @@ venv/*
 models/*
 __pycache*
 *.pyc
+local_docs/
