@@ -1,5 +1,5 @@
 """
-print_studio.py - Self-Contained Print Studio Tab for Windows 11 Photo Studio.
+print_studio.py - Self-Contained Print Studio Tab for Photo Studio.
 Manages the 2D shelf bin-packing queue, paper size/orientation, millimeter page margins/gaps,
 multi-page preview, 1:1 hardware printing, and 300-DPI PNG/PDF export.
 """

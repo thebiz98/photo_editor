@@ -70,7 +70,7 @@ class SegmentationEngine:
             if not model_path or not model_path.exists():
                 raise FileNotFoundError(f"Model file not found at: {model_path}")
             
-            # Using CPUExecutionProvider for universal stability on Windows ARM64
+            # CPUExecutionProvider only: portable across Windows ARM64 and Linux x86_64.
             session = ort.InferenceSession(
                 str(model_path),
                 providers=["CPUExecutionProvider"]

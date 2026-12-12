@@ -152,6 +152,27 @@ Double-click `PhotoStudio.bat` or run from your terminal:
 
 ---
 
+## 🐧 Running on Linux
+
+The same checkout works on Linux (e.g. a dual-boot setup sharing one NTFS drive). The Windows `venv/` is not reusable, so the Linux venv lives outside the repo.
+
+```bash
+./install.sh        # creates ~/venvs/photo_editor (uv if available, else python3 -m venv), installs deps, downloads models
+./PhotoStudio.sh    # launches the app
+```
+
+- Override the venv location with `PHOTO_STUDIO_VENV=/path/to/venv`.
+- System package: Qt 6.5+ needs `libxcb-cursor0` for the xcb platform plugin (`sudo apt install libxcb-cursor0` on Debian/Ubuntu).
+- On Wayland, if the app fails to start, try `QT_QPA_PLATFORM=xcb ./PhotoStudio.sh`.
+- Printing goes through CUPS (QPrinter); make sure a CUPS printer is configured.
+- Settings are stored in `~/.config/PhotoStudio/PhotoStudioNative.conf` (INI) instead of the Windows Registry.
+- `models/` is shared with Windows: the ONNX files are identical, so no re-download is needed.
+- Optional menu entry: copy `photo-studio.desktop.example` to `~/.local/share/applications/photo-studio.desktop` and adjust the paths.
+- Dual-boot git tip: run `git config core.autocrlf input` on the Linux side so the CRLF working tree from Windows is not reported as modified. `.gitattributes` keeps `*.sh` as LF and `*.bat` as CRLF.
+- Tests: `~/venvs/photo_editor/bin/python -m unittest discover -s tests`
+
+---
+
 ## 📦 Native Executable Bundling (`.exe`)
 
 You can compile the native Python application into a standalone Windows executable (`.exe`) that runs without exposing terminal windows or requiring manual Python invocation.

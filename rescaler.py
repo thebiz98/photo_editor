@@ -88,7 +88,7 @@ def rescale_image(
 class SuperResolutionEngine:
     """
     Offline ONNX Super-Resolution Engine (Real-ESRGAN 2x).
-    Lazy-loads inference session with CPUExecutionProvider on Windows ARM64.
+    Lazy-loads inference session with CPUExecutionProvider (portable across Windows ARM64 and Linux x86_64).
     """
     def __init__(self, model_path: Path = SUPERRES_MODEL_PATH):
         self.model_path = model_path

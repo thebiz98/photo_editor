@@ -1,6 +1,6 @@
 """
 tests/test_open_folder_settings.py - Unit tests for remembering the last-opened
-folder in QSettings (Windows Registry by default) for the Add Photos dialog only.
+folder in QSettings (Windows Registry / ~/.config INI on Linux) for the Add Photos dialog only.
 """
 
 import os

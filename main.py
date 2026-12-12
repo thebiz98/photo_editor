@@ -1,5 +1,5 @@
 """
-main.py - Native Windows 11 ARM64 Photo Studio & Print Studio.
+main.py - Native offline Photo Studio & Print Studio (Windows 11 ARM64 and Linux).
 Pure PySide6 desktop application with 100% offline ONNX inference and 1:1 hardware printing.
 """
 
@@ -77,7 +77,7 @@ class PhotoStudioApp(QMainWindow):
         super().__init__()
         self.theme = theme
         self.settings = settings if settings is not None else QSettings(APP_ORGANIZATION, APP_NAME)
-        self.setWindowTitle("Native Windows ARM64 Photo Studio & Print Engine")
+        self.setWindowTitle("Photo Studio & Print Engine")
         self.resize(*self.theme.layout.window_default_size)
         self.setMinimumSize(*self.theme.layout.window_min_size)
 
@@ -90,7 +90,7 @@ class PhotoStudioApp(QMainWindow):
         self._setup_ui()
         self._setup_shortcuts()
         self._apply_theme()
-        self.statusBar().showMessage("Ready - 100% Offline Native Windows ARM64 Studio")
+        self.statusBar().showMessage("Ready - 100% Offline Photo Studio")
 
     def _setup_ui(self):
         self.tabs = QTabWidget()

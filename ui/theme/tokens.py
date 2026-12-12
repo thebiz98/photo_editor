@@ -53,7 +53,9 @@ class ColorTokens:
 @dataclass(frozen=True)
 class TypographyTokens:
     """Typography family and size hierarchy (ready for future ui_scale multiplication)."""
-    font_family: str = "'Segoe UI', 'Segoe UI Emoji', 'Segoe UI Symbol', sans-serif"
+    # Segoe UI is Windows-only; the Noto/DejaVu entries are the Linux fallbacks.
+    font_family: str = "'Segoe UI', 'Noto Sans', 'DejaVu Sans', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji', sans-serif"
+    # fontconfig substitutes this with an installed sans font on Linux.
     font_family_raw: str = "Segoe UI"
     size_xs: int = 11
     size_sm: int = 11

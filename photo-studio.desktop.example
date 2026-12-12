@@ -1,0 +1,9 @@
+# Copy to ~/.local/share/applications/photo-studio.desktop and adjust the paths below.
+[Desktop Entry]
+Type=Application
+Name=Photo Studio
+Comment=Offline portrait matting, ID photo retouching and print layout
+Exec=/mnt/data/projects/photo_editor/PhotoStudio.sh
+Path=/mnt/data/projects/photo_editor
+Terminal=false
+Categories=Graphics;Photography;

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Offline native Windows 11 ARM64 desktop app (PySide6-Essentials / Qt6, Pillow, NumPy, ONNX Runtime) for portrait matting, ID/passport photo retouching, physical-size cropping, perspective straightening, and 1:1 print layout on A4/Letter/photo paper. `PLAN.md` is the original spec; `README.md` documents features and presets.
+Offline native Windows 11 ARM64 and Linux desktop app (PySide6-Essentials / Qt6, Pillow, NumPy, ONNX Runtime) for portrait matting, ID/passport photo retouching, physical-size cropping, perspective straightening, and 1:1 print layout on A4/Letter/photo paper. `PLAN.md` is the original spec; `README.md` documents features and presets.
 
 ## Commands
 
@@ -19,6 +19,14 @@ install.bat                                   :: create venv, install deps, down
 .\venv\Scripts\python.exe -m unittest discover -s tests
 .\venv\Scripts\python.exe -m unittest tests.test_ui_modularity
 .\venv\Scripts\python.exe -m unittest tests.test_ui_modularity.TestUIModularity.test_theme_compilation_and_section_overrides
+```
+
+Linux equivalents (venv lives outside the repo at `~/venvs/photo_editor`, override with `PHOTO_STUDIO_VENV`):
+
+```bash
+./install.sh                                                  # create venv, install deps, download models, smoke test
+./PhotoStudio.sh                                              # run the app
+~/venvs/photo_editor/bin/python -m unittest discover -s tests # tests
 ```
 
 There is no linter or build config; PyInstaller bundling (`--onedir`, `--add-data "models;models"`) is documented in README.
